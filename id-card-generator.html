@@ -1,0 +1,1044 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>مولد بطاقة التعريف | ID Card Generator</title>
+
+<!-- Fonts -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800;900&family=Tajawal:wght@400;500;700&display=swap" rel="stylesheet">
+
+<!-- html2canvas & jsPDF via CDN -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+
+<style>
+  /* ===== CSS Variables ===== */
+  :root {
+    --primary: #4F46E5;
+    --primary-light: #6366F1;
+    --primary-dark: #3730A3;
+    --accent: #F59E0B;
+    --bg: #F1F5F9;
+    --card-bg: #FFFFFF;
+    --text: #1E293B;
+    --text-light: #64748B;
+    --border: #E2E8F0;
+    --success: #10B981;
+    --danger: #EF4444;
+    --shadow: 0 10px 40px rgba(0,0,0,0.1);
+    --radius: 16px;
+    --radius-sm: 10px;
+  }
+
+  /* ===== Reset & Base ===== */
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: 'Cairo', 'Tajawal', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.7;
+    min-height: 100vh;
+  }
+
+  /* ===== Warning Banner ===== */
+  .warning-banner {
+    background: linear-gradient(135deg, #FEE2E2, #FEF3C7);
+    border: 2px solid var(--danger);
+    border-radius: var(--radius-sm);
+    padding: 16px 20px;
+    margin: 16px auto;
+    max-width: 1100px;
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+    animation: pulse-border 3s infinite;
+  }
+
+  @keyframes pulse-border {
+    0%, 100% { border-color: var(--danger); }
+    50% { border-color: var(--accent); }
+  }
+
+  .warning-banner .icon { font-size: 28px; flex-shrink: 0; }
+  .warning-banner p { font-size: 13px; color: #991B1B; font-weight: 600; line-height: 1.8; }
+
+  /* ===== Header ===== */
+  header {
+    background: linear-gradient(135deg, var(--primary), var(--primary-dark));
+    color: white;
+    text-align: center;
+    padding: 30px 20px 20px;
+    position: relative;
+    overflow: hidden;
+  }
+
+  header::before {
+    content: '';
+    position: absolute;
+    top: -50%;
+    left: -50%;
+    width: 200%;
+    height: 200%;
+    background: radial-gradient(circle, rgba(255,255,255,0.08) 1px, transparent 1px);
+    background-size: 30px 30px;
+  }
+
+  header h1 { font-size: 2rem; font-weight: 900; position: relative; }
+  header p { opacity: 0.85; font-size: 0.95rem; position: relative; }
+
+  /* ===== Main Layout ===== */
+  .main-container {
+    max-width: 1100px;
+    margin: 0 auto;
+    padding: 20px;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 24px;
+    align-items: start;
+  }
+
+  /* ===== Form Panel ===== */
+  .form-panel {
+    background: var(--card-bg);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow);
+    padding: 28px;
+  }
+
+  .form-panel h2 {
+    font-size: 1.3rem;
+    font-weight: 800;
+    margin-bottom: 20px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    color: var(--primary);
+  }
+
+  .form-group { margin-bottom: 18px; }
+  .form-group label {
+    display: block;
+    font-weight: 700;
+    margin-bottom: 6px;
+    font-size: 0.9rem;
+    color: var(--text);
+  }
+
+  .form-group label .req { color: var(--danger); }
+
+  .form-group input[type="text"],
+  .form-group input[type="number"],
+  .form-group input[type="date"],
+  .form-group select {
+    width: 100%;
+    padding: 12px 14px;
+    border: 2px solid var(--border);
+    border-radius: var(--radius-sm);
+    font-family: inherit;
+    font-size: 0.95rem;
+    transition: border-color 0.3s, box-shadow 0.3s;
+    background: #F8FAFC;
+  }
+
+  .form-group input:focus,
+  .form-group select:focus {
+    outline: none;
+    border-color: var(--primary);
+    box-shadow: 0 0 0 3px rgba(79,70,229,0.15);
+    background: #fff;
+  }
+
+  /* Photo Upload */
+  .photo-upload-area {
+    border: 2px dashed var(--border);
+    border-radius: var(--radius-sm);
+    padding: 24px;
+    text-align: center;
+    cursor: pointer;
+    transition: all 0.3s;
+    background: #F8FAFC;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .photo-upload-area:hover { border-color: var(--primary); background: #EEF2FF; }
+  .photo-upload-area input { display: none; }
+  .photo-upload-area .upload-icon { font-size: 40px; margin-bottom: 8px; }
+  .photo-upload-area p { font-size: 0.85rem; color: var(--text-light); }
+
+  .photo-preview-thumb {
+    width: 60px; height: 60px;
+    border-radius: 50%;
+    object-fit: cover;
+    margin: 8px auto 0;
+    display: none;
+    border: 3px solid var(--primary);
+  }
+
+  /* Color/Design Picker */
+  .design-options {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+
+  .design-option {
+    width: 44px; height: 44px;
+    border-radius: 50%;
+    cursor: pointer;
+    border: 3px solid transparent;
+    transition: all 0.3s;
+    position: relative;
+  }
+
+  .design-option:hover { transform: scale(1.15); }
+  .design-option.active { border-color: var(--primary); box-shadow: 0 0 0 3px rgba(79,70,229,0.3); }
+  .design-option.active::after {
+    content: '✓';
+    position: absolute;
+    top: 50%; left: 50%;
+    transform: translate(-50%,-50%);
+    color: white;
+    font-weight: 900;
+    text-shadow: 0 1px 3px rgba(0,0,0,0.5);
+    font-size: 16px;
+  }
+
+  /* Design Pattern Options */
+  .pattern-options {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-top: 10px;
+  }
+
+  .pattern-option {
+    width: 60px; height: 38px;
+    border-radius: 8px;
+    cursor: pointer;
+    border: 3px solid transparent;
+    transition: all 0.3s;
+    overflow: hidden;
+  }
+
+  .pattern-option:hover { transform: scale(1.1); }
+  .pattern-option.active { border-color: var(--primary); box-shadow: 0 0 0 2px rgba(79,70,229,0.3); }
+
+  /* ===== Preview Panel ===== */
+  .preview-panel {
+    background: var(--card-bg);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow);
+    padding: 28px;
+    position: sticky;
+    top: 20px;
+  }
+
+  .preview-panel h2 {
+    font-size: 1.3rem;
+    font-weight: 800;
+    margin-bottom: 20px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    color: var(--primary);
+  }
+
+  /* ===== ID Card ===== */
+  .id-card-wrapper {
+    display: flex;
+    justify-content: center;
+    margin-bottom: 20px;
+  }
+
+  .id-card {
+    width: 420px;
+    height: 264px;
+    border-radius: 14px;
+    overflow: hidden;
+    position: relative;
+    font-family: 'Cairo', 'Tajawal', sans-serif;
+    box-shadow: 0 8px 32px rgba(0,0,0,0.18);
+    transition: background 0.4s;
+  }
+
+  /* Card Background Patterns */
+  .id-card.bg-pattern-1 {
+    background: linear-gradient(135deg, var(--card-primary, #4F46E5) 0%, var(--card-secondary, #7C3AED) 100%);
+  }
+
+  .id-card.bg-pattern-1::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0; bottom: 0;
+    background:
+      radial-gradient(circle at 10% 90%, rgba(255,255,255,0.15) 0%, transparent 40%),
+      radial-gradient(circle at 90% 10%, rgba(255,255,255,0.1) 0%, transparent 40%);
+  }
+
+  .id-card.bg-pattern-2 {
+    background: linear-gradient(160deg, var(--card-primary, #0EA5E9) 0%, var(--card-secondary, #0369A1) 100%);
+  }
+
+  .id-card.bg-pattern-2::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0; bottom: 0;
+    background:
+      repeating-linear-gradient(45deg, transparent, transparent 20px, rgba(255,255,255,0.03) 20px, rgba(255,255,255,0.03) 40px);
+  }
+
+  .id-card.bg-pattern-3 {
+    background: linear-gradient(135deg, var(--card-primary, #059669) 0%, var(--card-secondary, #10B981) 100%);
+  }
+
+  .id-card.bg-pattern-3::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0; bottom: 0;
+    background:
+      radial-gradient(circle at 50% 50%, rgba(255,255,255,0.08) 0%, transparent 60%);
+  }
+
+  .id-card.bg-pattern-4 {
+    background: linear-gradient(135deg, var(--card-primary, #DC2626) 0%, var(--card-secondary, #F59E0B) 100%);
+  }
+
+  .id-card.bg-pattern-4::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0; bottom: 0;
+    background:
+      repeating-linear-gradient(-45deg, transparent, transparent 15px, rgba(255,255,255,0.04) 15px, rgba(255,255,255,0.04) 30px);
+  }
+
+  .id-card.bg-pattern-5 {
+    background: linear-gradient(135deg, var(--card-primary, #7C3AED) 0%, var(--card-secondary, #EC4899) 100%);
+  }
+
+  .id-card.bg-pattern-5::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0; bottom: 0;
+    background:
+      radial-gradient(circle at 20% 80%, rgba(255,255,255,0.12) 0%, transparent 50%),
+      radial-gradient(circle at 80% 20%, rgba(255,255,255,0.08) 0%, transparent 50%);
+  }
+
+  .id-card.bg-pattern-6 {
+    background: linear-gradient(135deg, var(--card-primary, #1E293B) 0%, var(--card-secondary, #475569) 100%);
+  }
+
+  .id-card.bg-pattern-6::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0; bottom: 0;
+    background:
+      repeating-linear-gradient(0deg, transparent, transparent 20px, rgba(255,255,255,0.02) 20px, rgba(255,255,255,0.02) 40px);
+  }
+
+  .id-card.bg-custom {
+    background: var(--card-primary, #4F46E5);
+  }
+
+  /* Card Content */
+  .card-content {
+    position: relative;
+    z-index: 2;
+    height: 100%;
+    display: flex;
+    padding: 16px;
+    color: white;
+  }
+
+  .card-header-bar {
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 48px;
+    background: rgba(255,255,255,0.15);
+    backdrop-filter: blur(4px);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 3;
+    border-bottom: 1px solid rgba(255,255,255,0.1);
+  }
+
+  .card-header-bar h3 {
+    font-size: 14px;
+    font-weight: 800;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+  }
+
+  .card-photo-area {
+    width: 90px;
+    height: 90px;
+    border-radius: 12px;
+    background: rgba(255,255,255,0.2);
+    border: 3px solid rgba(255,255,255,0.4);
+    overflow: hidden;
+    flex-shrink: 0;
+    margin-left: 16px;
+    margin-top: 48px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .card-photo-area img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+
+  .card-photo-placeholder {
+    font-size: 32px;
+    opacity: 0.5;
+  }
+
+  .card-info {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    margin-top: 48px;
+    padding-right: 4px;
+  }
+
+  .card-info .info-row {
+    margin-bottom: 6px;
+  }
+
+  .card-info .info-label {
+    font-size: 9px;
+    opacity: 0.7;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    font-weight: 600;
+  }
+
+  .card-info .info-value {
+    font-size: 13px;
+    font-weight: 700;
+    line-height: 1.4;
+  }
+
+  .card-info .info-value.name-val {
+    font-size: 16px;
+    font-weight: 900;
+  }
+
+  .card-footer-bar {
+    position: absolute;
+    bottom: 0; left: 0; right: 0;
+    height: 30px;
+    background: rgba(0,0,0,0.15);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 16px;
+    z-index: 3;
+  }
+
+  .card-footer-bar span {
+    font-size: 8px;
+    opacity: 0.7;
+    font-weight: 600;
+  }
+
+  /* Card Watermark */
+  .card-watermark {
+    position: absolute;
+    bottom: 40px;
+    left: 50%;
+    transform: translateX(-50%) rotate(-20deg);
+    font-size: 40px;
+    font-weight: 900;
+    opacity: 0.04;
+    white-space: nowrap;
+    z-index: 1;
+    pointer-events: none;
+  }
+
+  /* ===== Export Buttons ===== */
+  .export-buttons {
+    display: flex;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+
+  .btn {
+    flex: 1;
+    min-width: 140px;
+    padding: 14px 20px;
+    border: none;
+    border-radius: var(--radius-sm);
+    font-family: inherit;
+    font-size: 0.9rem;
+    font-weight: 700;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    transition: all 0.3s;
+  }
+
+  .btn:active { transform: scale(0.97); }
+
+  .btn-png {
+    background: linear-gradient(135deg, var(--success), #059669);
+    color: white;
+  }
+  .btn-png:hover { box-shadow: 0 6px 20px rgba(16,185,129,0.4); }
+
+  .btn-pdf {
+    background: linear-gradient(135deg, var(--danger), #DC2626);
+    color: white;
+  }
+  .btn-pdf:hover { box-shadow: 0 6px 20px rgba(239,68,68,0.4); }
+
+  .btn:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+
+  /* ===== Footer ===== */
+  footer {
+    text-align: center;
+    padding: 24px 20px;
+    margin-top: 10px;
+  }
+
+  footer .legal-note {
+    font-size: 11px;
+    color: var(--text-light);
+    max-width: 700px;
+    margin: 0 auto;
+    line-height: 1.9;
+    border: 1px solid var(--border);
+    padding: 12px 16px;
+    border-radius: var(--radius-sm);
+    background: #F8FAFC;
+  }
+
+  /* ===== Loading Overlay ===== */
+  .loading-overlay {
+    display: none;
+    position: fixed;
+    top: 0; left: 0; right: 0; bottom: 0;
+    background: rgba(0,0,0,0.5);
+    z-index: 9999;
+    align-items: center;
+    justify-content: center;
+    flex-direction: column;
+    gap: 16px;
+  }
+
+  .loading-overlay.active { display: flex; }
+
+  .spinner {
+    width: 48px; height: 48px;
+    border: 4px solid rgba(255,255,255,0.3);
+    border-top-color: white;
+    border-radius: 50%;
+    animation: spin 0.8s linear infinite;
+  }
+
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  .loading-overlay p { color: white; font-weight: 700; font-size: 1rem; }
+
+  /* ===== Responsive ===== */
+  @media (max-width: 900px) {
+    .main-container {
+      grid-template-columns: 1fr;
+    }
+    .preview-panel {
+      position: static;
+    }
+    header h1 { font-size: 1.5rem; }
+  }
+
+  @media (max-width: 480px) {
+    .id-card {
+      width: 340px;
+      height: 214px;
+    }
+    .card-photo-area {
+      width: 70px;
+      height: 70px;
+    }
+    .card-info .info-value.name-val { font-size: 13px; }
+    .card-info .info-value { font-size: 11px; }
+    .card-header-bar { height: 38px; }
+    .card-header-bar h3 { font-size: 11px; }
+    .export-buttons { flex-direction: column; }
+    .form-panel, .preview-panel { padding: 18px; }
+  }
+
+  /* ===== Custom Color Input ===== */
+  .color-input-wrapper {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-top: 8px;
+  }
+
+  .color-input-wrapper input[type="color"] {
+    width: 44px;
+    height: 38px;
+    border: 2px solid var(--border);
+    border-radius: 8px;
+    cursor: pointer;
+    padding: 2px;
+  }
+
+  .color-input-wrapper span {
+    font-size: 0.85rem;
+    color: var(--text-light);
+  }
+
+  /* ===== Toast ===== */
+  .toast {
+    position: fixed;
+    bottom: 30px;
+    left: 50%;
+    transform: translateX(-50%) translateY(100px);
+    background: var(--text);
+    color: white;
+    padding: 14px 28px;
+    border-radius: var(--radius-sm);
+    font-weight: 700;
+    font-size: 0.9rem;
+    z-index: 10000;
+    transition: transform 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .toast.show { transform: translateX(-50%) translateY(0); }
+</style>
+</head>
+<body>
+
+<!-- Loading Overlay -->
+<div class="loading-overlay" id="loadingOverlay">
+  <div class="spinner"></div>
+  <p>جاري إنشاء الملف...</p>
+</div>
+
+<!-- Toast -->
+<div class="toast" id="toast">
+  <span id="toastIcon">✅</span>
+  <span id="toastMsg">تم التحميل بنجاح</span>
+</div>
+
+<!-- Header -->
+<header>
+  <h1>🪪 مولّد بطاقة التعريف</h1>
+  <p>أنشئ بطاقة تعريف مخصصة بسهولة — مجاني بالكامل ويعمل على جهازك</p>
+</header>
+
+<!-- Warning Banner -->
+<div class="warning-banner">
+  <span class="icon">⚠️</span>
+  <p>
+    هذا الموقع مخصص للاستخدام التعليمي أو المؤسسي الداخلي المصرّح به فقط.
+    غير مسموح باستخدامه لتزوير هويات أو مستندات رسمية أو حكومية.
+    المستخدم يتحمّل المسؤولية الكاملة عن الاستخدام.
+  </p>
+</div>
+
+<!-- Main Content -->
+<div class="main-container">
+
+  <!-- ===== Form Panel ===== -->
+  <div class="form-panel">
+    <h2>📝 بيانات البطاقة</h2>
+
+    <!-- Full Name -->
+    <div class="form-group">
+      <label>الاسم الكامل <span class="req">*</span></label>
+      <input type="text" id="inputName" placeholder="أدخل الاسم الكامل" maxlength="40">
+    </div>
+
+    <!-- ID Number -->
+    <div class="form-group">
+      <label>الرقم التعريفي <span class="req">*</span></label>
+      <input type="text" id="inputId" placeholder="مثال: EMP-2024-001" maxlength="20">
+    </div>
+
+    <!-- Job/Study Title -->
+    <div class="form-group">
+      <label>المسمى الوظيفي / الدراسي</label>
+      <input type="text" id="inputTitle" placeholder="مثال: مهندس برمجيات / طالب سنة ثالثة" maxlength="50">
+    </div>
+
+    <!-- Department -->
+    <div class="form-group">
+      <label>القسم / الجهة</label>
+      <input type="text" id="inputDept" placeholder="مثال: قسم تقنية المعلومات" maxlength="40">
+    </div>
+
+    <!-- Expiry Date -->
+    <div class="form-group">
+      <label>تاريخ انتهاء الصلاحية</label>
+      <input type="date" id="inputExpiry">
+    </div>
+
+    <!-- Photo Upload -->
+    <div class="form-group">
+      <label>الصورة الشخصية</label>
+      <div class="photo-upload-area" id="photoUploadArea">
+        <div class="upload-icon">📷</div>
+        <p>اضغط هنا لرفع صورة</p>
+        <p style="font-size:11px; margin-top:4px; color:#94A3B8;">PNG, JPG — حد أقصى 2MB</p>
+        <input type="file" id="inputPhoto" accept="image/png, image/jpeg, image/jpg">
+      </div>
+      <img class="photo-preview-thumb" id="photoThumb" alt="preview">
+    </div>
+
+    <!-- Background Design -->
+    <div class="form-group">
+      <label>تصميم الخلفية</label>
+      <div class="design-options" id="designOptions">
+        <div class="design-option active" data-pattern="1" style="background: linear-gradient(135deg, #4F46E5, #7C3AED);" title="بنفسجي"></div>
+        <div class="design-option" data-pattern="2" style="background: linear-gradient(135deg, #0EA5E9, #0369A1);" title="أزرق"></div>
+        <div class="design-option" data-pattern="3" style="background: linear-gradient(135deg, #059669, #10B981);" title="أخضر"></div>
+        <div class="design-option" data-pattern="4" style="background: linear-gradient(135deg, #DC2626, #F59E0B);" title="أحمر/ذهبي"></div>
+        <div class="design-option" data-pattern="5" style="background: linear-gradient(135deg, #7C3AED, #EC4899);" title="وردي"></div>
+        <div class="design-option" data-pattern="6" style="background: linear-gradient(135deg, #1E293B, #475569);" title="رمادي داكن"></div>
+        <div class="design-option" data-pattern="custom" style="background: linear-gradient(135deg, #F59E0B, #D97706);" title="مخصص">🎨</div>
+      </div>
+      <div class="color-input-wrapper" id="customColorWrapper" style="display:none;">
+        <input type="color" id="customColor" value="#4F46E5">
+        <span>اختر لونًا مخصصًا</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== Preview Panel ===== -->
+  <div class="preview-panel">
+    <h2>👁️ معاينة البطاقة</h2>
+
+    <div class="id-card-wrapper">
+      <div class="id-card bg-pattern-1" id="idCard">
+        <!-- Header Bar -->
+        <div class="card-header-bar">
+          <h3 id="cardHeader">بطاقة تعريف</h3>
+        </div>
+
+        <!-- Content -->
+        <div class="card-content">
+          <div class="card-photo-area" id="cardPhotoArea">
+            <span class="card-photo-placeholder" id="cardPhotoPlaceholder">👤</span>
+            <img id="cardPhoto" style="display:none;" alt="photo">
+          </div>
+          <div class="card-info">
+            <div class="info-row">
+              <div class="info-label">الاسم الكامل</div>
+              <div class="info-value name-val" id="cardName">الاسم الكامل</div>
+            </div>
+            <div class="info-row">
+              <div class="info-label">الرقم التعريفي</div>
+              <div class="info-value" id="cardId">---</div>
+            </div>
+            <div class="info-row">
+              <div class="info-label">المسمى</div>
+              <div class="info-value" id="cardTitle">---</div>
+            </div>
+            <div class="info-row">
+              <div class="info-label">القسم / الجهة</div>
+              <div class="info-value" id="cardDept">---</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Footer Bar -->
+        <div class="card-footer-bar">
+          <span id="cardExpiry">تاريخ الانتهاء: --/--/----</span>
+          <span>نظام البطاقات التعليمية</span>
+        </div>
+
+        <!-- Watermark -->
+        <div class="card-watermark" id="cardWatermark">PREVIEW</div>
+      </div>
+    </div>
+
+    <!-- Export Buttons -->
+    <div class="export-buttons">
+      <button class="btn btn-png" id="btnPng" onclick="exportPNG()">
+        <span>🖼️</span> تحميل PNG
+      </button>
+      <button class="btn btn-pdf" id="btnPdf" onclick="exportPDF()">
+        <span>📄</span> تحميل PDF
+      </button>
+    </div>
+  </div>
+
+</div>
+
+<!-- Footer -->
+<footer>
+  <div class="legal-note">
+    ⚖️ تنبيه قانوني: هذا الموقع مخصص للاستخدام التعليمي أو المؤسسي الداخلي المصرّح به فقط.
+    غير مسموح باستخدامه لتزوير هويات أو مستندات رسمية أو حكومية.
+    المستخدم يتحمّل المسؤولية الكاملة عن الاستخدام.
+    لا يتم جمع أو تخزين أي بيانات — كل شيء يعمل محليًا على متصفحك.
+  </div>
+</footer>
+
+<script>
+/* ========================================
+   ID Card Generator — Client-Side Only
+   No data collection, no server needed
+   ======================================== */
+
+// ===== XSS Sanitization =====
+function sanitize(str) {
+  if (!str) return '';
+  const div = document.createElement('div');
+  div.textContent = str;
+  return div.innerHTML;
+}
+
+// ===== State =====
+const state = {
+  name: '',
+  idNumber: '',
+  title: '',
+  dept: '',
+  expiry: '',
+  photoDataUrl: null,
+  selectedPattern: '1',
+  customColor: '#4F46E5'
+};
+
+// ===== DOM Elements =====
+const $ = (sel) => document.querySelector(sel);
+
+const inputName = $('#inputName');
+const inputId = $('#inputId');
+const inputTitle = $('#inputTitle');
+const inputDept = $('#inputDept');
+const inputExpiry = $('#inputExpiry');
+const inputPhoto = $('#inputPhoto');
+const photoUploadArea = $('#photoUploadArea');
+const photoThumb = $('#photoThumb');
+const customColorWrapper = $('#customColorWrapper');
+const customColorInput = $('#customColor');
+const idCard = $('#idCard');
+
+// Card elements
+const cardName = $('#cardName');
+const cardId = $('#cardId');
+const cardTitle = $('#cardTitle');
+const cardDept = $('#cardDept');
+const cardExpiry = $('#cardExpiry');
+const cardPhoto = $('#cardPhoto');
+const cardPhotoPlaceholder = $('#cardPhotoPlaceholder');
+const cardHeader = $('#cardHeader');
+const cardWatermark = $('#cardWatermark');
+
+// ===== Live Preview Update =====
+function updatePreview() {
+  cardName.textContent = sanitize(state.name) || 'الاسم الكامل';
+  cardId.textContent = sanitize(state.idNumber) || '---';
+  cardTitle.textContent = sanitize(state.title) || '---';
+  cardDept.textContent = sanitize(state.dept) || '---';
+
+  if (state.expiry) {
+    const d = new Date(state.expiry);
+    cardExpiry.textContent = 'ينتهي: ' + d.toLocaleDateString('ar-EG');
+  } else {
+    cardExpiry.textContent = 'تاريخ الانتهاء: --/--/----';
+  }
+
+  // Photo
+  if (state.photoDataUrl) {
+    cardPhoto.src = state.photoDataUrl;
+    cardPhoto.style.display = 'block';
+    cardPhotoPlaceholder.style.display = 'none';
+  } else {
+    cardPhoto.style.display = 'none';
+    cardPhotoPlaceholder.style.display = 'block';
+  }
+
+  // Header based on title
+  if (state.title && state.title.toLowerCase().includes('طالب')) {
+    cardHeader.textContent = 'بطاقة طالب';
+  } else if (state.title && (state.title.toLowerCase().includes('موظف') || state.title.toLowerCase().includes('engineer') || state.title.toLowerCase().includes('مهندس'))) {
+    cardHeader.textContent = 'بطاقة موظف';
+  } else {
+    cardHeader.textContent = 'بطاقة تعريف';
+  }
+}
+
+// ===== Input Event Listeners =====
+inputName.addEventListener('input', (e) => { state.name = e.target.value; updatePreview(); });
+inputId.addEventListener('input', (e) => { state.idNumber = e.target.value; updatePreview(); });
+inputTitle.addEventListener('input', (e) => { state.title = e.target.value; updatePreview(); });
+inputDept.addEventListener('input', (e) => { state.dept = e.target.value; updatePreview(); });
+inputExpiry.addEventListener('change', (e) => { state.expiry = e.target.value; updatePreview(); });
+
+// ===== Photo Upload =====
+photoUploadArea.addEventListener('click', () => inputPhoto.click());
+
+inputPhoto.addEventListener('change', (e) => {
+  const file = e.target.files[0];
+  if (!file) return;
+
+  // Validate
+  if (!file.type.match(/^image\/(png|jpeg|jpg)$/)) {
+    showToast('❌', 'نوع الملف غير مدعوم. استخدم PNG أو JPG فقط.');
+    return;
+  }
+  if (file.size > 2 * 1024 * 1024) {
+    showToast('❌', 'حجم الصورة كبير جدًا. الحد الأقصى 2MB.');
+    return;
+  }
+
+  const reader = new FileReader();
+  reader.onload = (ev) => {
+    state.photoDataUrl = ev.target.result;
+    photoThumb.src = ev.target.result;
+    photoThumb.style.display = 'block';
+    updatePreview();
+    showToast('✅', 'تم رفع الصورة بنجاح');
+  };
+  reader.readAsDataURL(file);
+});
+
+// ===== Design Pattern Selection =====
+document.querySelectorAll('.design-option').forEach(opt => {
+  opt.addEventListener('click', () => {
+    document.querySelectorAll('.design-option').forEach(o => o.classList.remove('active'));
+    opt.classList.add('active');
+
+    const pattern = opt.dataset.pattern;
+    state.selectedPattern = pattern;
+
+    // Remove all pattern classes
+    idCard.className = 'id-card';
+
+    if (pattern === 'custom') {
+      customColorWrapper.style.display = 'flex';
+      idCard.classList.add('bg-custom');
+      idCard.style.setProperty('--card-primary', state.customColor);
+      idCard.style.setProperty('--card-secondary', state.customColor);
+    } else {
+      customColorWrapper.style.display = 'none';
+      idCard.classList.add('bg-pattern-' + pattern);
+      idCard.style.removeProperty('--card-primary');
+      idCard.style.removeProperty('--card-secondary');
+    }
+  });
+});
+
+// Custom color
+customColorInput.addEventListener('input', (e) => {
+  state.customColor = e.target.value;
+  idCard.style.setProperty('--card-primary', state.customColor);
+  idCard.style.setProperty('--card-secondary', state.customColor);
+});
+
+// ===== Toast =====
+function showToast(icon, msg) {
+  const toast = $('#toast');
+  $('#toastIcon').textContent = icon;
+  $('#toastMsg').textContent = msg;
+  toast.classList.add('show');
+  setTimeout(() => toast.classList.remove('show'), 3000);
+}
+
+// ===== Loading =====
+function showLoading(show) {
+  $('#loadingOverlay').classList.toggle('active', show);
+}
+
+// ===== Export PNG =====
+async function exportPNG() {
+  const name = state.name || 'id-card';
+  const card = document.getElementById('idCard');
+
+  showLoading(true);
+
+  try {
+    const canvas = await html2canvas(card, {
+      scale: 3,
+      useCORS: true,
+      backgroundColor: null,
+      logging: false
+    });
+
+    const link = document.createElement('a');
+    link.download = sanitize(name) + '-id-card.png';
+    link.href = canvas.toDataURL('image/png');
+    link.click();
+    showToast('✅', 'تم تحميل صورة PNG بنجاح');
+  } catch (err) {
+    console.error(err);
+    showToast('❌', 'حدث خطأ أثناء إنشاء الصورة');
+  }
+
+  showLoading(false);
+}
+
+// ===== Export PDF (CR80 Standard: 85.6mm × 53.98mm) =====
+async function exportPDF() {
+  const name = state.name || 'id-card';
+  const card = document.getElementById('idCard');
+
+  showLoading(true);
+
+  try {
+    const canvas = await html2canvas(card, {
+      scale: 4,
+      useCORS: true,
+      backgroundColor: null,
+      logging: false
+    });
+
+    const { jsPDF } = window.jspdf;
+
+    // CR80: 85.6mm × 53.98mm
+    const pdf = new jsPDF({
+      orientation: 'landscape',
+      unit: 'mm',
+      format: [85.6, 53.98]
+    });
+
+    const imgData = canvas.toDataURL('image/png');
+    pdf.addImage(imgData, 'PNG', 0, 0, 85.6, 53.98);
+
+    pdf.save(sanitize(name) + '-id-card.pdf');
+    showToast('✅', 'تم تحميل ملف PDF بنجاح');
+  } catch (err) {
+    console.error(err);
+    showToast('❌', 'حدث خطأ أثناء إنشاء ملف PDF');
+  }
+
+  showLoading(false);
+}
+
+// ===== Set default expiry to 1 year from now =====
+(function setDefaultExpiry() {
+  const d = new Date();
+  d.setFullYear(d.getFullYear() + 1);
+  inputExpiry.value = d.toISOString().split('T')[0];
+  state.expiry = inputExpiry.value;
+  updatePreview();
+})();
+
+// ===== Initial Preview =====
+updatePreview();
+</script>
+
+</body>
+</html>
